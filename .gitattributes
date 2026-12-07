@@ -1,0 +1,5 @@
+# Evita CRLF/LF virar diff falso entre Windows e Linux
+* text=auto eol=lf
+*.png binary
+*.woff2 binary
+*.wgt binary

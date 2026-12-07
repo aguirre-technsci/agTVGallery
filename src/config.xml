@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://localhost/agTVGallery" version="1.0" viewmodes="maximized">
+  <tizen:application id="agTechnSci.agTVGallery" package="agTechnSci" required_version="6.0"/>
+  <content src="index.html"/>
+  <feature name="http://tizen.org/feature/screen.size.all"/>
+  <icon src="icon.png"/>
+  <name>agTVGallery</name>
+  <description>Galeria de fotos em tela cheia para TV Samsung, com transições, filtros e legendas. Autor: aguirre-technsci (https://github.com/aguirre-technsci). Colaborador: claude. Repositório: https://github.com/aguirre-technsci/agTVGallery</description>
+  <author href="https://github.com/aguirre-technsci">aguirre-technsci</author>
+  <tizen:profile name="tv"/>
+  <tizen:privilege name="http://tizen.org/privilege/internet"/>
+  <tizen:privilege name="http://tizen.org/privilege/filesystem.read"/>
+  <tizen:privilege name="http://tizen.org/privilege/filesystem.write"/>
+  <tizen:privilege name="http://developer.samsung.com/privilege/productinfo"/>
+  <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+  <access origin="*" subdomains="true"/>
+  <tizen:setting screen-orientation="landscape" context-menu="enable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable"/>
+</widget>

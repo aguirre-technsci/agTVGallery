@@ -1,0 +1,24 @@
+# Pacote gerado
+dist/
+*.wgt
+
+# Certificados e assinatura do Tizen (NUNCA versionar: contêm chave privada)
+*.p12
+*.pfx
+*.key
+author-signature.xml
+signature1.xml
+.sign/
+.manifest.tmp
+.build*/
+.tproject
+.buildResult/
+.settings/
+
+# Sistema e editores
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+*.log

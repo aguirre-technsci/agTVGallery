@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>agTVGallery</title>
+<!-- Testado na: Samsung UN43DU8000GXZD (43" Crystal UHD 4K, série DU8000, Tizen) -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Camadas, de baixo para cima: fotos a/b (z 1-2, cada transição cuida das suas) < vinheta 5 < relógio, legenda e aviso 6 < status, toast, pausa 7 <
+     filtro de cor 13-14 < escurecimento (brilho/noturno) 15 < menu 20 < aviso de encerramento 30. Tudo que fica acima das fotos mora no body: nenhuma transição mexe aqui. */
+  :root { color-scheme: dark; --ink:#f2efe9; --entra:cubic-bezier(.16,1,.3,1); --sai:cubic-bezier(.4,0,1,1); }
+  html, body { margin:0; width:100%; height:100%; background:#000; overflow:hidden; cursor:none; }
+  .layer { overflow:hidden; position:absolute; top:0; left:0; right:0; bottom:0; background:#000; opacity:0; will-change:opacity, transform; }
+  .veil { z-index:5; position:absolute; left:0; right:0; bottom:0; height:28%; background:linear-gradient(to top, rgba(0,0,0,.55), rgba(0,0,0,0)); pointer-events:none; opacity:0; transition:opacity .8s ease; }
+  .veil.on { opacity:1; }
+  #clock { z-index:6; position:absolute; left:5vw; bottom:5vh; color:var(--ink); font:300 6vh/1 "Helvetica Neue", Arial, sans-serif; letter-spacing:.02em; text-shadow:0 2px 12px rgba(0,0,0,.6); }
+  #clock small { display:block; margin-top:1.2vh; font-size:2.4vh; font-weight:400; opacity:.8; letter-spacing:.04em; }
+  #status, #toast { z-index:7; position:absolute; left:5vw; max-width:60vw; box-sizing:border-box; padding:1vh 1.4vw; border-radius:6px; background:rgba(0,0,0,.6); color:var(--ink); font:400 2.3vh/1.4 "Helvetica Neue", Arial, sans-serif; }
+  #status { top:13vh; } #toast { top:20vh; }
+  #status[hidden], #toast[hidden] { display:none; }
+
+  /* Legenda de museu: Source Serif 4 (OFL), hospedada no pacote */
+  @font-face { font-family:'Source Serif 4'; font-style:normal; font-weight:400; font-display:swap; src:url(fonts/source-serif-4-latin-ext-400-normal.woff2) format('woff2'); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+  @font-face { font-family:'Source Serif 4'; font-style:normal; font-weight:400; font-display:swap; src:url(fonts/source-serif-4-latin-400-normal.woff2) format('woff2'); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  @font-face { font-family:'Source Serif 4'; font-style:italic; font-weight:400; font-display:swap; src:url(fonts/source-serif-4-latin-ext-400-italic.woff2) format('woff2'); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+  @font-face { font-family:'Source Serif 4'; font-style:italic; font-weight:400; font-display:swap; src:url(fonts/source-serif-4-latin-400-italic.woff2) format('woff2'); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  @font-face { font-family:'Source Serif 4'; font-style:normal; font-weight:600; font-display:swap; src:url(fonts/source-serif-4-latin-ext-600-normal.woff2) format('woff2'); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+  @font-face { font-family:'Source Serif 4'; font-style:normal; font-weight:600; font-display:swap; src:url(fonts/source-serif-4-latin-600-normal.woff2) format('woff2'); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  #alerta { z-index:6; position:absolute; left:5vw; top:5vh; display:flex; align-items:center; gap:.9vh; padding:.8vh 1.1vw .8vh .8vw; border-radius:2px;
+    background:rgba(12,10,9,.62); color:var(--ink); font:400 2.1vh/1 "Helvetica Neue", Arial, sans-serif; pointer-events:none;
+    opacity:0; transform:translate3d(0,-.8vh,0); transition:opacity .35s var(--sai), transform .35s var(--sai); }
+  #alerta.on { opacity:.9; transform:none; transition:opacity .8s var(--entra), transform .9s var(--entra); } #alerta svg { width:3.4vh; height:3.4vh; flex:none; }
+  /* Entrada: o painel sobe e aparece, e as linhas chegam em cascata, do título para baixo; o fio desenha da esquerda para a direita.
+     Saída: só o painel, mais curta (sai mais rápido do que entra) e sem cascata. Só opacity e transform animam. O JS (legenda.js) decide quando. */
+  #legenda { z-index:6; position:absolute; right:5vw; bottom:5vh; width:30vw; box-sizing:border-box; padding:2.6vh 1.9vw 2.8vh;
+    background:rgba(12,10,9,.78); color:var(--ink); font:400 2.2vh/1.45 "Source Serif 4", Georgia, "Times New Roman", serif;
+    border-radius:2px; box-shadow:0 1.2vh 4vh rgba(0,0,0,.45); overflow-wrap:break-word; pointer-events:none;
+    opacity:0; visibility:hidden; transform:translate3d(0,1.6vh,0);
+    transition:opacity .45s var(--sai), transform .45s var(--sai), visibility 0s linear .45s; }
+  #legenda.on { opacity:1; visibility:visible; transform:none; transition:opacity .9s var(--entra), transform 1.1s var(--entra), visibility 0s; }
+  #legenda p, #legenda hr { opacity:0; transform:translate3d(0,.9vh,0); transition:opacity .3s var(--sai), transform .3s var(--sai); }
+  #legenda hr { transform:scaleX(0); transform-origin:0 50%; }
+  #legenda.on p, #legenda.on hr { opacity:1; transform:none; transition:opacity .8s var(--entra) var(--atraso,0s), transform .9s var(--entra) var(--atraso,0s); }
+  #legenda.on .tit { --atraso:.18s; } #legenda.on .aut { --atraso:.28s; } #legenda.on .ano { --atraso:.36s; }
+  #legenda.on hr { --atraso:.44s; transition-duration:.8s, .8s; } #legenda.on .mus { --atraso:.52s; } #legenda.on .des { --atraso:.62s; }
+  @media (prefers-reduced-motion: reduce) {
+    #legenda, #legenda p, #legenda hr, #alerta { transform:none !important; transition-property:opacity !important; }
+    #legenda.on p, #legenda.on hr { --atraso:0s !important; }
+  }
+  #legenda p { margin:0; } #legenda [hidden] { display:none; }
+  #legenda .tit { font-size:3.7vh; line-height:1.15; font-style:italic; font-weight:400; text-wrap:balance; }
+  #legenda .aut { margin-top:1.1vh; font-size:2.5vh; line-height:1.25; font-weight:600; }
+  #legenda .ano, #legenda .mus, #legenda .des { color:#d6d0c6; }
+  #legenda .ano { margin-top:.5vh; }
+  #legenda hr { margin:1.8vh 0; border:0; border-top:1px solid rgba(242,239,233,.28); }
+  #legenda .des { margin-top:.9vh; display:-webkit-box; -webkit-line-clamp:5; -webkit-box-orient:vertical; overflow:hidden; }
+
+  [hidden] { display:none !important; }
+  .veil.top { top:0; bottom:auto; background:linear-gradient(to bottom, rgba(0,0,0,.55), rgba(0,0,0,0)); }
+  #clock { font-variant-numeric:tabular-nums; }
+  #clock.sd { left:auto; right:5vw; bottom:auto; top:5vh; text-align:right; }
+  #dim { z-index:15; position:absolute; top:0; left:0; right:0; bottom:0; background:#000; opacity:0; pointer-events:none; transition:opacity 1.2s ease; }
+  /* Filtro de cor: a dessaturação (preto e branco, papel) é um filtro saturate() na própria foto da camada (show.js, pintarPx); só o tom do papel é uma película normal por cima (z 90),
+     sem mix-blend-mode. Por serem da camada, a foto que sai mantém o filtro na transição. O menu fica acima (z 20) e mantém as cores de sempre. */
+  #sono { z-index:30; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); max-width:70vw; box-sizing:border-box; padding:2.4vh 2.2vw; border-radius:6px; background:rgba(0,0,0,.9); color:var(--ink); font:400 3.2vh/1.35 "Helvetica Neue", Arial, sans-serif; text-align:center; }
+  #pausa { z-index:7; position:absolute; left:50%; bottom:5vh; transform:translateX(-50%); display:flex; align-items:center; gap:1.1vh; padding:1vh 1.3vw; border-radius:6px; background:rgba(0,0,0,.6); color:var(--ink); font:400 2.3vh/1 "Helvetica Neue", Arial, sans-serif; }
+  #pausa i { display:block; width:.7vh; height:2.4vh; background:currentColor; border-radius:1px; }
+  #pausa span { margin-left:.6vh; }
+  #pausa { opacity:1; transition:opacity .7s cubic-bezier(.16,1,.3,1); }
+  #pausa.some { opacity:0; }
+</style>
+</head>
+<body>
+<div class="layer" id="a"></div>
+<div class="layer" id="b"></div>
+<div class="veil" id="veilb"></div>
+<div class="veil top" id="veilt"></div>
+<div id="clock" hidden><span id="t"></span><small id="d"></small></div>
+<div id="status" hidden></div>
+<div id="toast" hidden></div>
+<div id="alerta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 L22 20.5 H2 Z" fill="#f2b705" stroke="#f2b705" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.5 V14.2" stroke="#1a1408" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.4" r="1.3" fill="#1a1408"/></svg><span></span></div>
+<aside id="legenda"><p class="tit"></p><p class="aut"></p><p class="ano"></p><hr><p class="mus"></p><p class="des"></p></aside>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <!-- Relevo: cinza + convolução de relevo em torno do cinza médio (luz vinda de cima à esquerda) -->
+  <filter id="fx-relevo" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix type="saturate" values="0"/>
+    <feConvolveMatrix order="3" kernelMatrix="-2 -2 0 -2 0 2 0 2 2" divisor="1" bias=".5" preserveAlpha="true" result="r"/>
+    <feComposite id="mx-relevo" in="SourceGraphic" in2="r" operator="arithmetic" k1="0" k2="0" k3="1" k4="0"/>
+  </filter>
+  <!-- Contornos: gradiente morfológico (dilatar - erodir) do cinza, invertido e amplificado: linhas escuras no claro. k2/k3/k4 já fazem 1 - 5(d - e) e mantêm o alfa em 1 -->
+  <filter id="fx-contorno" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix type="saturate" values="0" result="g"/>
+    <feMorphology in="g" operator="dilate" radius="1" result="d"/>
+    <feMorphology in="g" operator="erode" radius="1" result="e"/>
+    <feComposite in="d" in2="e" operator="arithmetic" k1="0" k2="-5" k3="5" k4="1" result="r"/>
+    <feComposite id="mx-contorno" in="SourceGraphic" in2="r" operator="arithmetic" k1="0" k2="0" k3="1" k4="0"/>
+  </filter>
+  <!-- Nitidez: realce de detalhes (máscara de nitidez 3x3, soma 1: não muda o brilho médio) -->
+  <filter id="fx-nitidez" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feConvolveMatrix order="3" kernelMatrix="-1 -1 -1 -1 9 -1 -1 -1 -1" divisor="1" preserveAlpha="true" result="r"/>
+    <feComposite id="mx-nitidez" in="SourceGraphic" in2="r" operator="arithmetic" k1="0" k2="0" k3="1" k4="0"/>
+  </filter>
+  <!-- Luz e sombra: cinza em 5 degraus (estudo de valores) -->
+  <filter id="fx-valores" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix type="saturate" values="0"/>
+    <feComponentTransfer result="r"><feFuncR type="discrete" tableValues="0 .25 .5 .75 1"/><feFuncG type="discrete" tableValues="0 .25 .5 .75 1"/><feFuncB type="discrete" tableValues="0 .25 .5 .75 1"/></feComponentTransfer>
+    <feComposite id="mx-valores" in="SourceGraphic" in2="r" operator="arithmetic" k1="0" k2="0" k3="1" k4="0"/>
+  </filter>
+  <!-- Alto contraste: um pouco mais de cor e curva de contraste forte -->
+  <filter id="fx-contraste" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix type="saturate" values="1.25"/>
+    <feComponentTransfer result="r"><feFuncR type="linear" slope="1.7" intercept="-.35"/><feFuncG type="linear" slope="1.7" intercept="-.35"/><feFuncB type="linear" slope="1.7" intercept="-.35"/></feComponentTransfer>
+    <feComposite id="mx-contraste" in="SourceGraphic" in2="r" operator="arithmetic" k1="0" k2="0" k3="1" k4="0"/>
+  </filter>
+</defs></svg>
+<div id="menu" hidden></div>
+<div id="dim"></div>
+<div id="pausa" hidden><i></i><i></i><span>Pausado</span></div>
+<div id="sono" hidden></div>
+<script src="$WEBAPIS/webapis/webapis.js"></script>
+<script src="qrcode.js"></script>
+<script src="log.js"></script>
+<script src="config.js"></script>
+<script src="store.js"></script>
+<script src="pastas.js"></script>
+<script src="exif.js"></script>
+<script src="legenda.js"></script>
+<script src="show.js"></script>
+<script src="menu.js"></script>
+<script src="editor.js"></script>
+<script>
+(function () {
+  var D = window.Descanso, Store = D.Store, Pastas = D.Pastas, Show = D.Show, Menu = D.Menu, Legenda = D.Legenda, Log = D.Log, Editor = D.Editor, Exif = D.Exif;
+  var $ = function (id) { return document.getElementById(id); };
+  var cfg = Store.efetiva(), pastasDisp = null, token = 0, ultimaAcao = Date.now();
+  Log.iniciar(cfg);
+
+  // ---------- avisos ----------
+  var stTimer = null, stProblem = false, toastTimer = null;
+  function status(text, problema) {
+    Log[problema ? 'aviso' : 'info'](text);   // tudo que aparece no aviso da tela também vai para o log
+    if (cfg.mostrarStatus === false) return;
+    var el = $('status'); el.textContent = text; el.hidden = false; clearTimeout(stTimer);
+    if (problema) stProblem = true;
+    if (cfg.mostrarStatus === 'auto' && !stProblem) stTimer = setTimeout(function () { el.hidden = true; }, 8000);
+  }
+  function toast(text, ms) {
+    var el = $('toast'); el.textContent = text; el.hidden = false; clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.hidden = true; }, ms || 2000);
+  }
+  var fixos = [];   // avisos de problema que não somem
+  function fixar(m) { if (fixos.indexOf(m) < 0) fixos.push(m); status(fixos.join(' · '), true); }
+  function msgOk(txt) { status((fixos.length ? fixos.join(' · ') + ' · ' : '') + txt, fixos.length > 0); }
+  function avisoSalvar() { if (!Store.salvoOk) status('Não foi possível salvar as escolhas: valem só até fechar o app.', true); }
+
+  // ---------- protetor de tela da TV (a Samsung manda desligar em apresentações de imagens) ----------
+  function protetor(bloquear) {
+    try {
+      var ac = window.webapis && window.webapis.appcommon;
+      if (!ac) return;
+      ac.setScreenSaver(bloquear ? ac.AppCommonScreenSaverState.SCREEN_SAVER_OFF : ac.AppCommonScreenSaverState.SCREEN_SAVER_ON, function () {}, function () {});
+    } catch (e) { /* fora da TV ou sem a API: segue sem */ }
+  }
+  function quit(motivo) {
+    protetor(false);
+    Log.info('Encerrando: ' + (motivo || 'saída pedida') + '.');
+    Log.parar(function () { try { tizen.application.getCurrentApplication().exit(); } catch (e) { try { window.close(); } catch (e2) {} } });
+  }
+
+  // ---------- brilho e modo noturno (escurece a imagem; não mexe na luz de fundo da TV) ----------
+  var NOITE = 35, brilhoAtual = -1;
+  function noiteAtiva() {
+    if (cfg.noturno === 'nao') return false;
+    var h = new Date().getHours(), p = cfg.noturno.split('-'), a = +p[0], b = +p[1];
+    return a > b ? (h >= a || h < b) : (h >= a && h < b);
+  }
+  function aplicarBrilho() {
+    var b = cfg.brilho;
+    if (noiteAtiva()) b = Math.min(b, NOITE);
+    if (b === brilhoAtual) return;
+    brilhoAtual = b; $('dim').style.opacity = String((100 - b) / 100);
+  }
+
+  // ---------- filtro de cor (paperlike, preto e branco e os de estudo) ----------
+  // Película (papel, pb): tom/modo/cor tingem por cima; sat: quanto da saturação sai (1 = preto e branco). A intensidade multiplica os dois.
+  var FILTROS = {
+    papel:  { tom: '#f0e4c8', modo: 'normal',   cor: .16, sat: .35 },   // paperlike: creme, preto levantado, cores contidas
+    pb:     { tom: '#ffffff', modo: 'normal',   cor: 0,   sat: 1 }
+  };
+  // Estudo: filtros SVG (veja o <svg> no começo da página) aplicados nos pixels da própria foto. A intensidade mistura o resultado com a foto original.
+  var ESTUDO = ['relevo', 'contorno', 'nitidez', 'valores', 'contraste'];
+  // Todo filtro vale só para a foto em que foi escolhido: quando a foto muda (Próxima, Anterior ou troca automática) ele desliga e o filtro de cor volta para Nenhum. Os de estudo nem chegam a ser salvos.
+  var filtroTemp = null;
+  function menuAtualizar() { Menu.atualizar(filtroTemp ? Object.assign({}, cfg, { filtro: filtroTemp }) : cfg); }
+  function soltarFiltro() {   // foto nova na tela: qualquer filtro (de estudo, papel ou preto e branco) desliga; a foto nova entra sem filtro e a que sai o mantém até sumir
+    if (!filtroTemp && cfg.filtro === 'nenhum') return;
+    filtroTemp = null; if (cfg.filtro !== 'nenhum') cfg = Store.definir('filtro', 'nenhum');
+    menuAtualizar(); aplicarFiltro(true);
+  }
+  function aplicarFiltro(naTroca) {   // naTroca: a foto nova já entrou; o filtro sai só dela e a que está saindo o mantém até sumir
+    var nome = filtroTemp || cfg.filtro, f = FILTROS[nome], k = cfg.filtroForca / 100, est = ESTUDO.indexOf(nome) >= 0, m;
+    if (est) { m = $('mx-' + nome); m.setAttribute('k2', String(1 - k)); m.setAttribute('k3', String(k)); }
+    Show.filtroPixels(est ? 'fx-' + nome : '', naTroca);
+    Show.pelicula(f ? { tom: f.tom, modo: f.modo, cor: f.cor * k, sat: f.sat * k } : null, naTroca);
+  }
+
+  // ---------- encerrar sem uso ----------
+  function verificarSono() {
+    var el = $('sono');
+    if (!cfg.encerrarMin) { if (!el.hidden) el.hidden = true; return; }
+    var resta = ultimaAcao + cfg.encerrarMin * 60000 - Date.now();
+    if (resta <= 0) { quit('sem uso por ' + cfg.encerrarMin + ' min'); return; }
+    if (resta <= 30000) { el.textContent = 'Encerrando em ' + Math.ceil(resta / 1000) + ' s. Aperte qualquer tecla para continuar.'; el.hidden = false; }
+    else if (!el.hidden) el.hidden = true;
+  }
+
+  // ---------- relógio ----------
+  var lastHm = '';
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function tick() {
+    verificarSono(); aplicarBrilho();
+    if (!cfg.relogio) return;
+    var n = new Date(), h = n.getHours(), ap = '';
+    if (!cfg.relogio24h) { ap = h >= 12 ? ' PM' : ' AM'; h = h % 12 || 12; }
+    var hm = pad(h) + ':' + pad(n.getMinutes()) + ap;
+    if (hm === lastHm) return;
+    lastHm = hm; $('t').textContent = hm;
+    $('d').textContent = n.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+  function aplicarRelogio() {
+    var el = $('clock');
+    el.hidden = !cfg.relogio; el.className = cfg.relogioPos === 'sup-dir' ? 'sd' : '';
+    $('d').hidden = !cfg.relogioData;
+    $('veilb').classList.toggle('on', !!(cfg.relogio && cfg.relogioPos === 'inf-esq'));   // a vinheta é fixa (nenhuma transição mexe nela): só aparece e some suave
+    $('veilt').classList.toggle('on', !!(cfg.relogio && cfg.relogioPos === 'sup-dir'));
+    lastHm = ''; tick();
+  }
+
+  // ---------- pasta ----------
+  async function carregarPasta(forcarTodas) {
+    var seq = ++token, pasta = forcarTodas ? '' : cfg.pasta;
+    try {
+      var uris = await Pastas.imagens(pasta, cfg.incluirSubpastas);
+      if (seq !== token) return;                      // resposta obsoleta: uma escolha mais nova já saiu
+      var nome = pasta ? pasta : 'Todas';
+      if (!uris.length) { status('Nenhuma imagem em "' + nome + '". Mantive a exibição anterior.', true); return; }
+      Show.definirLista(uris, true);
+      msgOk(nome + ' · ' + uris.length + ' imagens');
+    } catch (e) {
+      if (seq !== token) return;
+      if (e && e.codigo === 'SUBPASTA_INEXISTENTE') {
+        var tinha = cfg.pasta;
+        cfg = Store.descartar('pasta'); menuAtualizar();
+        fixar('Subpasta "' + tinha + '" não existe: voltei para Todas.');
+        if (!forcarTodas) carregarPasta(cfg.pasta !== '');
+      } else { Log.erro('Erro ao ler a pasta: ' + ((e && (e.message || e.codigo)) || e)); Show.definirLista([], true); }
+    }
+  }
+  function trocarPasta(dir) {
+    if (!pastasDisp) { toast('Pastas indisponíveis'); return; }
+    var todas = [''].concat(pastasDisp), i = Math.max(0, todas.indexOf(cfg.pasta));
+    i = (i + dir + todas.length) % todas.length;
+    cfg = Store.definir('pasta', todas[i]); menuAtualizar(); avisoSalvar();
+    toast('Pasta: ' + (todas[i] || 'Todas') + ' (' + (i + 1) + '/' + todas.length + ')');
+    carregarPasta(false);
+  }
+  async function iniciarPastas(manual) {
+    if (manual) { toast('Lendo a pasta…', 3000); fixos.length = 0; stProblem = false; }
+    var r = await Pastas.abrir(cfg.pastaRaiz);
+    Store.definirBase(r.configJson); cfg = Store.efetiva(); Log.configurar(cfg);
+    Log.info('Pasta lida: ' + (r.label || 'não encontrada') + ' · ordem ' + cfg.ordem + ' · intervalo ' + cfg.intervaloSeg + ' s · transição ' + cfg.transicao + ' · movimento ' + cfg.movimento);
+    menuAtualizar(); aplicarRelogio(); aplicarBrilho(); aplicarFiltro(); Show.aplicar(cfg); Legenda.aplicar(cfg);
+    protetor(cfg.protetorTV !== 'permitir');
+    pastasDisp = r.label ? r.pastas : null;
+    Menu.definirOpcoes({ pastas: pastasDisp });
+    r.avisos.forEach(fixar);
+    if (r.label) carregarPasta(false);
+    else if (!manual) Show.definirLista([], true);    // sem pasta: lista do config.js ou internet (só na abertura)
+  }
+
+  // ---------- ficha "Sobre a imagem" ----------
+  var tokFicha = 0;
+  function limpo(u) {   // endereço legível: sem file:// e sem %20
+    var s = String(u).replace(/^file:\/\//, '');
+    try { return decodeURIComponent(s); } catch (e) { return s; }
+  }
+  function tamanho(n) {
+    if (!(n > 0)) return '';
+    return n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+  }
+  function montarFicha() {
+    var t = ++tokFicha, i = Show.info();
+    if (!i) { Menu.abrirFicha([['Imagem', 'Nenhuma imagem na tela agora.']]); return; }
+    Legenda.metadados().then(function (d) {
+      if (t !== tokFicha || !Menu.aberto()) return;           // abriu outra ficha, ou o menu já fechou
+      var a = Pastas.info(i.uri), c = [['Arquivo']], x;
+      if (a) {
+        c.push(['Nome', a.nome], ['Pasta', a.pasta || '(raiz)'], ['Caminho completo', limpo(a.real)]);
+      } else {
+        c.push(['Origem', i.fonte === 'internet' ? 'Foto aleatória da internet' : 'Endereço da lista de imagens'], ['Endereço', limpo(i.uri)]);
+      }
+      if (i.n) c.push(['Posição na lista', 'Foto ' + i.n + ' de ' + i.total]);
+      if (i.w && i.h) {
+        x = i.w + ' × ' + i.h + ' px · ' + (i.w * i.h / 1e6).toFixed(1).replace('.', ',') + ' MP · '
+          + (i.h > 1.1 * i.w ? 'em pé' : (i.w > 1.1 * i.h ? 'horizontal' : 'quase quadrada'));
+        c.push(['Dimensões', x]);
+      }
+      x = [(/\.([a-z0-9]+)$/i.exec(a ? a.nome : i.nome) || [])[1], a ? tamanho(a.tamanho) : ''].filter(Boolean);
+      if (x.length) { x[0] = x[0].toUpperCase(); c.push(['Formato e tamanho', x.join(' · ')]); }
+      if (a && a.modificado instanceof Date && !isNaN(a.modificado)) c.push(['Modificado em', a.modificado.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })]);
+      c.push(['Obra']);
+      if (!d) c.push(['Metadados', 'Esta imagem não tem metadados gravados.']);
+      else {
+        c.push(['Título', d.titulo]);
+        if (d.artista) c.push(['Artista', d.artista]);
+        if (d.ano || d.estilo) c.push(['Ano e estilo', [d.ano, d.estilo].filter(Boolean).join(' · ')]);
+        if (d.museu) c.push(['Museu', d.museu]);
+        if (d.fonte) c.push(['Fonte', d.fonte]);
+        if (d.descricao) c.push(['Descrição', d.descricao]);
+        x = []; if (!d.artista) x.push('artista'); if (!d.ano) x.push('ano');
+        if (x.length) c.push(['Faltam', x.join(', ')]);
+      }
+      Menu.abrirFicha(c);
+    });
+  }
+
+  // ---------- edição dos metadados (tela dentro do menu) ----------
+  function editarMetadados() {
+    Editor.abrir(Show.info()).then(function (r) {
+      if (r && r.erro && Menu.aberto()) Menu.abrirFicha([['Editar metadados', r.erro]]);   // o aviso comum fica atrás do menu: usa a tela de leitura
+    });
+  }
+  Editor.iniciar({ Menu: Menu, Legenda: Legenda, Pastas: Pastas, Exif: Exif, Log: Log, aoSair: function () { if (Menu.aberto()) montarFicha(); }, aoGravar: function () { if (Menu.aberto()) montarFicha(); } });
+  Menu.aoSairTela = function () { Editor.fechado(); };
+
+  // ---------- log de diagnóstico (tela dentro do menu) ----------
+  function aoLog(chave) {
+    if (chave === '__logver__') verLog();
+    else if (chave === '__logqr__') verQR();
+    else if (chave === '__logapagar__') {
+      Log.apagar().then(function (n) {
+        toast(n ? 'Logs apagados (' + n + (n > 1 ? ' arquivos)' : ' arquivo)') : 'Não havia arquivo de log salvo', 3000);
+        Menu.redesenhar();
+      }, function () { toast('Não consegui apagar o log', 3000); });
+    }
+  }
+  function linhaLog(cls, txt) { var d = document.createElement('div'); d.className = 'lg ' + cls; d.textContent = txt; return d; }
+  function verLog() {
+    var box = document.createElement('div'), ls = Log.linhas(150);
+    Log.cabecalho().forEach(function (t) { box.appendChild(linhaLog('c', t)); });
+    box.appendChild(linhaLog('c', '# Gravação: ' + Menu.rotulo('logModo', cfg.logModo) + (Log.onde() ? ' · ' + Log.onde() : '')));
+    box.appendChild(linhaLog('c', '— Registro, do mais novo para o mais antigo · nível: ' + Menu.rotulo('logNivel', cfg.logNivel) + ' —'));
+    if (!ls.length) box.appendChild(linhaLog('', cfg.logModo === 'nunca' ? 'Log desativado: nada está sendo registrado.' : 'Nenhuma linha neste nível.'));
+    ls.forEach(function (e) { box.appendChild(linhaLog(e.s === 'E' ? 'e' : (e.s === 'A' ? 'a' : ''), e.l.slice(5))); });
+    Menu.abrirTela({ titulo: 'Log', dica: 'Cima e baixo: rolar · OK ou Voltar: sair', el: box, larga: true });
+  }
+  function verQR() {
+    var pgs, i = 0, box = document.createElement('div'), cap = document.createElement('div'), cv = null;
+    try { pgs = Log.paginasQR(); } catch (e) { toast('Não consegui montar o QR Code', 3000); return; }
+    box.className = 'qrbox'; cap.className = 'qrcap'; box.appendChild(cap);
+    function pintar() {
+      try {
+        var novo = Log.qr(pgs[i], Math.floor(window.innerHeight * 0.62));
+        if (cv) box.removeChild(cv);
+        cv = novo; box.insertBefore(cv, cap);
+      } catch (e) { Log.erro('QR Code: ' + (e && e.message || e)); }
+      cap.textContent = 'Tela ' + (i + 1) + ' de ' + pgs.length + (i === 0 ? ' · dados da TV e últimos erros' : ' · registros, do mais novo para o mais antigo')
+        + (i === pgs.length - 1 && pgs.omitidas ? ' · há ' + pgs.omitidas + ' tela(s) mais antiga(s) que não cabem aqui' : '');
+      Menu.definirContador((i + 1) + ' / ' + pgs.length);
+    }
+    Menu.abrirTela({ titulo: 'QR Code do log', dica: 'Esquerda e direita: trocar de QR · Voltar: sair', larga: true, el: box,
+      aoTecla: function (cod) {
+        if (cod !== 'Left' && cod !== 'Right') return false;
+        i = (i + (cod === 'Right' ? 1 : -1) + pgs.length) % pgs.length; pintar(); return true;
+      } });
+    pintar();
+  }
+
+  // ---------- menu ----------
+  var CH_LEGENDA = { legenda: 1, legendaDescricao: 1, alertaMetadados: 1, __restaurar__: 1 };
+  function aoMudar(chave, valor) {
+    if (chave.indexOf('__log') === 0) { aoLog(chave); return; }
+    if (chave === 'logModo' || chave === 'logNivel') {
+      cfg = Store.definir(chave, valor); Log.configurar(cfg); Log.info('Config: ' + chave + ' = ' + valor); menuAtualizar(); avisoSalvar(); Menu.redesenhar(); Log.atualizarEstado(Menu.redesenhar); return;
+    }
+    if (chave === '__reler__') { iniciarPastas(true); return; }
+    if (chave === '__sobre__') { montarFicha(); return; }
+    if (chave === '__editar__') { editarMetadados(); return; }
+    if (chave === 'filtro') {
+      if (ESTUDO.indexOf(valor) >= 0) { filtroTemp = valor; menuAtualizar(); aplicarFiltro(); return; }   // estudo: não salva, vale até trocar de foto
+      filtroTemp = null;                                                                                   // escolheu um fixo: fluxo normal (salva)
+    } else if (chave === '__restaurar__') filtroTemp = null;
+    cfg = chave === '__restaurar__' ? Store.restaurar() : Store.definir(chave, valor);
+    Log.configurar(cfg); Log.info(chave === '__restaurar__' ? 'Config: padrões restaurados.' : 'Config: ' + chave + ' = ' + valor);
+    menuAtualizar(); aplicarRelogio(); aplicarBrilho(); aplicarFiltro(); Show.aplicar(cfg); avisoSalvar();
+    if (chave === 'mostrarStatus' && cfg.mostrarStatus === false) $('status').hidden = true;
+    if (CH_LEGENDA[chave]) Legenda.aplicar(cfg);
+    if (chave === 'protetorTV' || chave === '__restaurar__') protetor(cfg.protetorTV !== 'permitir');
+    if (chave === 'encerrarMin') ultimaAcao = Date.now();
+    if (chave === 'pasta' || chave === 'incluirSubpastas' || chave === '__restaurar__') carregarPasta(false);
+    // Mexer nas opções do menu não troca a foto: só mudanças de pasta recarregam a lista.
+  }
+
+  // ---------- pausa ----------
+  // Pausar soma +5 s no tempo que falta (a conta é do Show). O aviso "Pausado" esmaece e some depois de 3 s parado; a pausa continua valendo.
+  var pausaT1 = null, pausaT2 = null;
+  function pausar(p) {
+    var el = $('pausa'), antes = Show.pausado(), on = Show.pausar(p);
+    clearTimeout(pausaT1); clearTimeout(pausaT2);
+    el.classList.remove('some'); el.hidden = !on;
+    if (on) {
+      pausaT1 = setTimeout(function () {
+        el.classList.add('some');
+        pausaT2 = setTimeout(function () { el.hidden = true; el.classList.remove('some'); }, 700);   // 700 ms = a duração do esmaecer no CSS
+      }, 3000);
+    }
+    if (on !== antes) toast(on ? 'Pausado: +5 s nesta foto. Aperte Play/Pause para continuar' : 'Exibição retomada');
+  }
+
+  // ---------- teclas (único ouvinte) ----------
+  // Setas, OK e Voltar já chegam sozinhos. Os demais precisam ser registrados na TV (privilégio tv.inputdevice).
+  var CODIGOS = { 37: 'Left', 38: 'Up', 39: 'Right', 40: 'Down', 13: 'Enter', 10009: 'Back', 27: 'Back',
+    10252: 'PlayPause', 415: 'Play', 19: 'Pause', 417: 'Next', 10233: 'Next', 427: 'Next', 412: 'Prev', 10232: 'Prev', 428: 'Prev',
+    457: 'Info', 403: 'Red', 404: 'Green', 405: 'Yellow', 406: 'Blue' };
+  var NIVEIS = [100, 70, 40, 20];
+  function registrarTeclas() {
+    try {
+      var t = window.tizen && window.tizen.tvinputdevice;
+      if (!t) return;
+      ['MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaFastForward', 'MediaRewind', 'MediaTrackNext', 'MediaTrackPrevious',
+        'ChannelUp', 'ChannelDown', 'Info', 'ColorF0Red', 'ColorF1Green', 'ColorF2Yellow', 'ColorF3Blue'
+      ].forEach(function (n) { try { t.registerKey(n); } catch (e) { /* tecla que esta TV não tem */ } });
+    } catch (e) { /* sem a API */ }
+  }
+  function atalho(cod) {
+    var v, i;
+    if (cod === 'Red') { aoMudar('relogio', !cfg.relogio); toast('Relógio: ' + (cfg.relogio ? 'ligado' : 'desligado')); }
+    else if (cod === 'Green') { aoMudar('legenda', cfg.legenda === 'nao' ? 'sempre' : 'nao'); toast('Legenda: ' + Menu.rotulo('legenda', cfg.legenda)); }
+    else if (cod === 'Yellow') {
+      i = Store.TRANSICOES.indexOf(cfg.transicao); v = Store.TRANSICOES[(i + 1) % Store.TRANSICOES.length];
+      aoMudar('transicao', v); toast('Transição: ' + Menu.rotulo('transicao', v));
+      Show.proxima();   // tecla amarela (fora do menu): pré-visualiza a nova transição
+    } else if (cod === 'Blue') {
+      i = NIVEIS.indexOf(cfg.brilho); v = NIVEIS[(i + 1) % NIVEIS.length];
+      aoMudar('brilho', v); toast('Brilho: ' + v + ' %');
+    }
+  }
+  function infoArquivo() {
+    var i = Show.info();
+    if (!i) { toast('Sem arquivo na tela', 3000); return; }
+    toast(i.nome + (i.n ? ' · foto ' + i.n + ' de ' + i.total : ''), 6000);
+    Legenda.revelar();
+  }
+  var armed = false;
+  setTimeout(function () { armed = true; }, 1500);   // ignora a tecla que abriu o app
+  document.addEventListener('keydown', function (e) {
+    var cod = CODIGOS[e.keyCode];
+    ultimaAcao = Date.now(); $('sono').hidden = true;
+    if (armed && Menu.aberto() && Editor.digitando()) {          // campo de texto com o foco: setas laterais e OK seguem para o campo
+      if (Editor.teclaDigitando(cod, e.keyCode)) e.preventDefault();
+      return;
+    }
+    if (!armed || e.repeat || !cod) return;
+    if (Menu.aberto()) {
+      if (cod === 'Next') cod = 'Right'; else if (cod === 'Prev') cod = 'Left';
+      if (/^(Left|Right|Up|Down|Enter|Back)$/.test(cod)) { Menu.tecla(cod); e.preventDefault(); }
+      return;
+    }
+    if (cod === 'Left' || cod === 'Prev') Show.anterior();
+    else if (cod === 'Right' || cod === 'Next') Show.proxima();
+    else if (cod === 'Up') trocarPasta(-1);
+    else if (cod === 'Down') trocarPasta(1);
+    else if (cod === 'Enter') Menu.abrir();
+    else if (cod === 'Back') quit('tecla Voltar');
+    else if (cod === 'PlayPause') pausar(!Show.pausado());
+    else if (cod === 'Play') pausar(false);
+    else if (cod === 'Pause') pausar(true);
+    else if (cod === 'Info') infoArquivo();
+    else atalho(cod);
+  });
+  document.addEventListener('visibilitychange', function () {   // app em segundo plano não gasta GPU nem troca foto
+    var vis = !document.hidden;
+    Log.info(vis ? 'App voltou ao primeiro plano.' : 'App foi para segundo plano.'); if (!vis) Log.flush();
+    Show.suspender(!vis);
+    if (vis) { ultimaAcao = Date.now(); protetor(cfg.protetorTV !== 'permitir'); lastHm = ''; tick(); } else protetor(false);
+  });
+
+  // ---------- partida ----------
+  Show.aoFalhar = function (n, fonte, u) { Log.erro('Imagem não abriu (' + n + ' falha(s) seguida(s), origem ' + fonte + '): ' + limpo(u)); if (n >= 3 && fonte === 'lista') status('Não consegui abrir as imagens da pasta (arquivo ilegível ou sem permissão).', true); };
+  registrarTeclas(); protetor(cfg.protetorTV !== 'permitir');
+  setInterval(tick, 1000); aplicarRelogio(); aplicarBrilho(); aplicarFiltro();
+  Legenda.iniciar($('legenda'), cfg, $('alerta'));
+  Show.aoExibir = function (u, fonte, ms) { Log.info('Foto: ' + limpo(u).replace(/^.*\//, '') + ' (' + fonte + ')'); soltarFiltro(); Legenda.mostrar(u, fonte, ms); if (Menu.fichaAberta()) montarFicha(); };            // foto nova na tela: a legenda anterior já saiu, a nova aguarda
+  Show.aoFimTransicao = function () { Legenda.fimTransicao(); };                         // a transição acabou de verdade: a legenda entra depois de um respiro
+  Show.aoProgramar = function (ms) { Legenda.programar(ms); };                           // quando é a próxima troca: a legenda sai um pouco antes
+  Show.iniciar(cfg, [$('a'), $('b')]);
+  Menu.aoEstado = function (aberto) { Show.menu(aberto); };
+  Menu.estado = function () { return Log.estado(); };
+  Menu.aoTela = function (nome) { if (nome === 'log') Log.atualizarEstado(Menu.redesenhar); };   // menu aberto: a foto não troca; fechou, a contagem segue de onde estava
+  Menu.iniciar($('menu'), aoMudar); menuAtualizar(); Menu.definirOpcoes({ pastas: null, carregando: true });
+  iniciarPastas(false);
+})();
+</script>
+</body>
+</html>
