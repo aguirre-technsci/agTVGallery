@@ -22,23 +22,23 @@
   function css() {
     if (cssFeito) return; cssFeito = true;
     var e = document.createElement('style');
-    e.textContent = '.ed{max-width:72vw;margin:0 auto;padding:.6vh 0 2vh}'
-      + '.ed .er{display:grid;grid-template-columns:17vw 1fr;align-items:baseline;gap:1.4vw;padding:1.1vh 1.2vw;border-radius:4px}'
-      + '.ed .er .rt{font:600 1.9vh/1.2 "Helvetica Neue",Arial,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#a9a39a}'
-      + '.ed .er input,.ed .er textarea{display:block;width:100%;box-sizing:border-box;margin:0;padding:0 0 .3vh;border:0;border-bottom:.3vh solid transparent;border-radius:0;background:transparent;'
-      + 'color:#f2efe9;caret-color:currentColor;font:400 2.7vh/1.35 "Helvetica Neue",Arial,sans-serif;outline:0;resize:none}'
-      + '.ed .er textarea{height:12.6vh;overflow:hidden}'
+    e.textContent = '.ed{max-width:72vw;margin:0 auto;padding:calc(var(--vh,1vh)*.6) 0 calc(var(--vh,1vh)*2)}'
+      + '.ed .er{display:grid;grid-template-columns:17vw 1fr;align-items:baseline;gap:1.4vw;padding:calc(var(--vh,1vh)*1.1) 1.2vw;border-radius:4px}'
+      + '.ed .er .rt{font:600 calc(var(--vh,1vh)*1.9)/1.2 "Helvetica Neue",Arial,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#a9a39a}'
+      + '.ed .er input,.ed .er textarea{display:block;width:100%;box-sizing:border-box;margin:0;padding:0 0 calc(var(--vh,1vh)*.3);border:0;border-bottom:calc(var(--vh,1vh)*.3) solid transparent;border-radius:0;background:transparent;'
+      + 'color:#f2efe9;caret-color:currentColor;font:400 calc(var(--vh,1vh)*2.7)/1.35 "Helvetica Neue",Arial,sans-serif;outline:0;resize:none}'
+      + '.ed .er textarea{height:calc(var(--vh,1vh)*12.6);overflow:hidden}'
       + '.ed .er input::placeholder,.ed .er textarea::placeholder{color:#8f8a82;opacity:1}'
       + '.ed .er input::selection,.ed .er textarea::selection{background:#c9a24a;color:#14110f}'
       + '.ed .er.f{background:#f2efe9}.ed .er.f .rt{color:#5f5951}.ed .er.f input,.ed .er.f textarea{color:#14110f}'
       + '.ed .er.f input::placeholder,.ed .er.f textarea::placeholder{color:#6b655c}'
       + '.ed .er.dig input,.ed .er.dig textarea{border-bottom-color:#14110f}'
       + '.ed .er.mud .rt::after{content:" ·";color:#c9a24a}.ed .er.f.mud .rt::after{color:#8a6a1f}'
-      + '.ed .ac{display:flex;gap:1.4vw;margin-top:2.2vh}'
-      + '.ed .bt{flex:0 0 auto;padding:1.2vh 2vw;border-radius:4px;border:.25vh solid #5d5850;font:600 2.4vh/1.2 "Helvetica Neue",Arial,sans-serif;color:#f2efe9}'
+      + '.ed .ac{display:flex;gap:1.4vw;margin-top:calc(var(--vh,1vh)*2.2)}'
+      + '.ed .bt{flex:0 0 auto;padding:calc(var(--vh,1vh)*1.2) 2vw;border-radius:4px;border:calc(var(--vh,1vh)*.25) solid #5d5850;font:600 calc(var(--vh,1vh)*2.4)/1.2 "Helvetica Neue",Arial,sans-serif;color:#f2efe9}'
       + '.ed .bt.f{background:#f2efe9;color:#14110f;border-color:#f2efe9}'
       + '.ed .bt.off{opacity:.45}'
-      + '.ed .msg{min-height:3.4vh;margin-top:1.6vh;padding:0 1.2vw;font:400 2.2vh/1.35 "Helvetica Neue",Arial,sans-serif;color:#b8b2a8}'
+      + '.ed .msg{min-height:calc(var(--vh,1vh)*3.4);margin-top:calc(var(--vh,1vh)*1.6);padding:0 1.2vw;font:400 calc(var(--vh,1vh)*2.2)/1.35 "Helvetica Neue",Arial,sans-serif;color:#b8b2a8}'
       + '.ed .msg.e{color:#ff9d8f}.ed .msg.a{color:#f2c94c}.ed .msg.o{color:#9fd7a4}';
     document.head.appendChild(e);
   }
@@ -150,7 +150,11 @@
   function sair(refazFicha) { limparEstado(); if (refazFicha) deps.aoSair(); }
   Ed.fechado = function () { limparEstado(); };   // o menu fechou a tela por conta própria (tempo parado, Voltar)
 
-  Ed.iniciar = function (d) { deps = d; };
+  Ed.iniciar = function (d) {
+    deps = d;
+    // o teclado da TV muda a altura da janela: refaz a rolagem para o campo em foco ficar acima dele
+    window.addEventListener('resize', function () { if (st) pintar(); });
+  };
   // i: { uri, nome } da imagem em exibição (Show.info). Abre a tela ou devolve o motivo de não poder.
   Ed.abrir = async function (i) {
     if (!i || !i.uri) return { erro: 'Nenhuma imagem na tela agora.' };

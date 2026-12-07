@@ -7,6 +7,16 @@
   var foco = 0, abertoFlag = false, armado = 0, timerOcioso = null, lista = null, caixa = null, contador = null;
   var fichaFlag = false, fichaEl = null, titulo = null, dica = null;   // ficha "Sobre a imagem": tela de leitura dentro do mesmo painel
   var Menu = { ociosoMs: 30000, ficha: 90000, aoEstado: function () {}, aoTela: function () {}, aoSairTela: function () {}, estado: function () { return ''; } };   // aoEstado(aberto): avisa quem usa o menu que ele abriu ou fechou
+  // Altura estável: o teclado da TV encolhe a janela (innerHeight) e tudo o que era em vh encolhia junto.
+  // --vh guarda 1% da altura SEM teclado; com um campo em foco a janela só pode crescer, nunca diminuir.
+  var alturaEst = 0;
+  function fixarAltura() {
+    var h = window.innerHeight, a = document.activeElement, campo = !!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName));
+    if (!(h > 0)) return;
+    if (!alturaEst || !campo || h > alturaEst) alturaEst = h;
+    document.documentElement.style.setProperty('--vh', (alturaEst / 100) + 'px');
+  }
+  fixarAltura(); window.addEventListener('resize', fixarAltura);
   var DICA_LISTA = 'Cima e baixo: item · Esquerda e direita: valor · OK: avançar · Voltar: fechar';
   var DICA_SUB = 'Cima e baixo: item · Esquerda e direita: valor · OK: abrir · Voltar: menu';
   var DICA_FICHA = 'Cima e baixo: rolar · OK: lista';
@@ -153,32 +163,32 @@
   function trocarTela(nome) { tela = nome; indexar(nome); caixa.innerHTML = itensHtml(); lista = caixa.querySelectorAll('.item'); titulo.textContent = TELAS[nome].t; dica.textContent = nome === 'principal' ? DICA_LISTA : DICA_SUB; }
   function montar() {
     var st = document.createElement('style');
-    st.textContent = '#menu{z-index:20;position:absolute;top:0;right:0;bottom:0;width:32vw;box-sizing:border-box;padding:3.4vh 1.5vw 2.4vh;'
-      + 'background:rgba(8,12,20,.93);color:#f2efe9;font:400 2.5vh/1.3 "Helvetica Neue",Arial,sans-serif;display:flex;flex-direction:column}'
-      + '#menu[hidden]{display:none}#menu h2{margin:0 0 1.4vh;padding:0 1vw;font:600 3vh/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:.03em}'
+    st.textContent = '#menu{z-index:20;position:absolute;top:0;right:0;bottom:0;width:32vw;box-sizing:border-box;padding:calc(var(--vh,1vh)*3.4) 1.5vw calc(var(--vh,1vh)*2.4);'
+      + 'background:rgba(8,12,20,.93);color:#f2efe9;font:400 calc(var(--vh,1vh)*2.5)/1.3 "Helvetica Neue",Arial,sans-serif;display:flex;flex-direction:column}'
+      + '#menu[hidden]{display:none}#menu h2{margin:0 0 calc(var(--vh,1vh)*1.4);padding:0 1vw;font:600 calc(var(--vh,1vh)*3)/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:.03em}'
       + '#menu .caixa{position:relative;flex:1;min-height:0;overflow:hidden}'
-      + '#menu .grp{margin:2vh 0 .5vh;padding:0 1vw;font:600 1.9vh/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#a9a39a}'
-      + '#menu .caixa .grp:first-child{margin-top:.4vh}'
-      + '#menu .item{display:flex;justify-content:space-between;align-items:center;padding:.9vh 1vw;border-radius:4px}'
+      + '#menu .grp{margin:calc(var(--vh,1vh)*2) 0 calc(var(--vh,1vh)*.5);padding:0 1vw;font:600 calc(var(--vh,1vh)*1.9)/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#a9a39a}'
+      + '#menu .caixa .grp:first-child{margin-top:calc(var(--vh,1vh)*.4)}'
+      + '#menu .item{display:flex;justify-content:space-between;align-items:center;padding:calc(var(--vh,1vh)*.9) 1vw;border-radius:4px}'
       + '#menu .item.foco{background:#f2efe9;color:#14110f}'
       + '#menu .val{display:flex;align-items:center;justify-content:flex-end;min-width:0;max-width:58%;margin-left:1vw;text-align:right}'
       + '#menu .rot,#menu .vt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#menu .rot{flex:1 1 auto}'
       + '#menu .in{display:inline-block;vertical-align:top;white-space:nowrap}'
-      + '#menu .cv{flex:none;display:inline-block;width:1.1vh;height:1.1vh;margin:0 .9vh;border:solid currentColor;border-width:0 0 .32vh .32vh;opacity:.65}'
+      + '#menu .cv{flex:none;display:inline-block;width:calc(var(--vh,1vh)*1.1);height:calc(var(--vh,1vh)*1.1);margin:0 calc(var(--vh,1vh)*.9);border:solid currentColor;border-width:0 0 calc(var(--vh,1vh)*.32) calc(var(--vh,1vh)*.32);opacity:.65}'
       + '#menu .cv.e{transform:rotate(45deg)}#menu .cv.d{transform:rotate(-135deg)}#menu .foco .cv{opacity:1}'
-      + '#menu .rodape{display:flex;justify-content:space-between;gap:1vw;margin-top:1.6vh;padding:0 1vw;font-size:2vh;line-height:1.3;color:#b8b2a8}'
+      + '#menu .rodape{display:flex;justify-content:space-between;gap:1vw;margin-top:calc(var(--vh,1vh)*1.6);padding:0 1vw;font-size:calc(var(--vh,1vh)*2);line-height:1.3;color:#b8b2a8}'
       + '#menu .cont{flex:none;font-variant-numeric:tabular-nums}'
       + '#menu.lendo{background:rgba(8,12,20,.985)}'
       + '#menu .ficha{position:relative;flex:1;min-height:0;overflow:hidden}'
-      + '#menu .ficha .grp{margin-top:3vh}#menu .ficha .grp:first-child{margin-top:.4vh}'
-      + '#menu .fr{margin-top:1.5vh;padding:0 1vw;font-size:2vh;line-height:1.2;color:#a9a39a}#menu .grp + .fr{margin-top:.6vh}'
-      + '#menu .fv{margin-top:.35vh;padding:0 1vw;font-size:2.5vh;line-height:1.3;overflow-wrap:anywhere}'
+      + '#menu .ficha .grp{margin-top:calc(var(--vh,1vh)*3)}#menu .ficha .grp:first-child{margin-top:calc(var(--vh,1vh)*.4)}'
+      + '#menu .fr{margin-top:calc(var(--vh,1vh)*1.5);padding:0 1vw;font-size:calc(var(--vh,1vh)*2);line-height:1.2;color:#a9a39a}#menu .grp + .fr{margin-top:calc(var(--vh,1vh)*.6)}'
+      + '#menu .fv{margin-top:calc(var(--vh,1vh)*.35);padding:0 1vw;font-size:calc(var(--vh,1vh)*2.5);line-height:1.3;overflow-wrap:anywhere}'
       + '#menu.larga{width:100vw;background:#060a12}'
       + '#menu .qrbox{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%}'
-      + '#menu .qrbox canvas{display:block;border-radius:.6vh}'
-      + '#menu .qrcap{margin-top:1.6vh;padding:0 2vw;text-align:center;font-size:2.3vh;line-height:1.3;color:#b8b2a8}'
-      + '#menu .lg{padding:0 1vw;font:400 2vh/1.35 Consolas,Menlo,"DejaVu Sans Mono",monospace;overflow-wrap:anywhere;color:#d8d3ca}'
-      + '#menu .lg + .lg{margin-top:.8vh}#menu .lg.e{color:#ff9d8f}#menu .lg.a{color:#f2c94c}#menu .lg.c{color:#a9a39a}';
+      + '#menu .qrbox canvas{display:block;border-radius:calc(var(--vh,1vh)*.6)}'
+      + '#menu .qrcap{margin-top:calc(var(--vh,1vh)*1.6);padding:0 2vw;text-align:center;font-size:calc(var(--vh,1vh)*2.3);line-height:1.3;color:#b8b2a8}'
+      + '#menu .lg{padding:0 1vw;font:400 calc(var(--vh,1vh)*2)/1.35 Consolas,Menlo,"DejaVu Sans Mono",monospace;overflow-wrap:anywhere;color:#d8d3ca}'
+      + '#menu .lg + .lg{margin-top:calc(var(--vh,1vh)*.8)}#menu .lg.e{color:#ff9d8f}#menu .lg.a{color:#f2c94c}#menu .lg.c{color:#a9a39a}';
     document.head.appendChild(st);
     var h = '<h2>Configurações</h2><div class="caixa">' + itensHtml();
     h += '</div><div class="ficha" hidden></div><div class="rodape"><span class="dica">' + DICA_LISTA + '</span><span class="cont"></span></div>';
@@ -212,7 +222,7 @@
   Menu.iniciar = function (r, fn) { raiz = r; aoMudar = fn || aoMudar; montar(); desenhar(); };
   Menu.definirOpcoes = function (o) { pastas = (o && Array.isArray(o.pastas)) ? o.pastas : null; carregando = !!(o && o.carregando); desenhar(); };
   Menu.atualizar = function (c) { cfg = Object.assign({}, c); desenhar(); };
-  Menu.abrir = function () { var antes = abertoFlag; abertoFlag = true; if (tela !== 'principal') trocarTela('principal'); mostrarLista(); foco = 0; armado = 0; raiz.hidden = false; caixa.scrollTop = 0; desenhar(); reiniciarOcioso(); if (!antes) Menu.aoEstado(true); };
+  Menu.abrir = function () { fixarAltura(); var antes = abertoFlag; abertoFlag = true; if (tela !== 'principal') trocarTela('principal'); mostrarLista(); foco = 0; armado = 0; raiz.hidden = false; caixa.scrollTop = 0; desenhar(); reiniciarOcioso(); if (!antes) Menu.aoEstado(true); };
   Menu.fechar = function () { var antes = abertoFlag; abertoFlag = false; armado = 0; clearTimeout(timerOcioso); if (raiz) { raiz.hidden = true; if (tela !== 'principal') trocarTela('principal'); mostrarLista(); } if (antes) Menu.aoEstado(false); };
   Menu.aberto = function () { return abertoFlag; };
   Menu.redesenhar = function () { desenhar(); };
