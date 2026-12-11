@@ -28,7 +28,7 @@ dist/       saída do build (ignorada pelo git)
 Linux/macOS/WSL (precisa de `zip`):
 
 ```bash
-./scripts/build.sh
+bash scripts/build.sh
 ```
 
 Windows (PowerShell):
@@ -46,7 +46,11 @@ O caminho geral para apps Tizen (os passos exatos mudam conforme o modelo e a ve
 1. Instalar o Tizen Studio e criar um perfil de certificado Samsung.
 2. Ativar o **Modo desenvolvedor** na TV e apontar o IP do computador.
 3. Conectar a TV pelo Device Manager.
-4. Importar a pasta `src/` como projeto Tizen (ou gerar o `.wgt` e instalar por `tizen install`) e executar na TV.
+4. Importar a pasta `src/` como projeto Tizen e executar na TV (é o caminho mais simples).
+
+O `.wgt` gerado por `build.sh`/`build.ps1` é um zip da pasta `src/` (com o `config.xml` na raiz), sem assinatura. Se o seu jeito de instalar não assina sozinho, assine com o seu perfil de certificado, por exemplo `tizen package -t wgt -s <seu-perfil> -- src`. O certificado de desenvolvedor é pessoal, então o repositório não traz um `.wgt` pronto.
+
+O certificado de desenvolvedor tem validade. Quando vence, o app instalado pode deixar de abrir até ser reassinado e reinstalado; as fotos e as configurações salvas ficam na TV. Confira o prazo do seu certificado no Certificate Manager do Tizen Studio.
 
 ## Uso
 
@@ -56,7 +60,40 @@ O caminho geral para apps Tizen (os passos exatos mudam conforme o modelo e a ve
 
 Sem pasta e sem lista de imagens, e com `usarInternetSeSemPasta: true` (padrão), o app busca fotos aleatórias em picsum.photos. Para nunca acessar a internet, coloque `false`.
 
-Os metadados da legenda são gravados por um script à parte (`identificar_obras.py`), que não faz parte deste repositório.
+Limites: o app lê até 3000 imagens por vez, em até 5 níveis de subpastas. Formatos de exibição: JPEG, PNG, WebP, GIF, BMP e AVIF. A legenda e a edição de metadados valem só para JPEG.
+
+## Controle remoto
+
+Com a foto na tela:
+
+| Tecla | O que faz |
+|---|---|
+| Esquerda / Direita (ou Anterior / Próxima) | Foto anterior / próxima (volta até 5 fotos) |
+| Cima / Baixo | Troca a subpasta |
+| Play/Pause | Pausa e retoma (pausar soma 5 s ao tempo que falta) |
+| OK | Abre o menu |
+| Info | Mostra o nome do arquivo e revela a legenda por 15 s |
+| Vermelha | Liga/desliga o relógio |
+| Verde | Liga/desliga a legenda |
+| Amarela | Passa para a próxima transição e já a mostra |
+| Azul | Alterna o brilho (100, 70, 40, 20 %) |
+| Voltar | Fecha o app |
+
+Os filtros escolhidos valem só para a foto em que foram escolhidos.
+
+## Formato dos metadados da legenda
+
+O app lê o bloco EXIF (APP1) do JPEG, dentro dos primeiros 128 KB do arquivo. Quem grava esses campos é o `identificar_obras.py`, que não faz parte deste repositório; qualquer outra ferramenta serve, desde que respeite o formato abaixo.
+
+| Campo da legenda | Onde está no EXIF |
+|---|---|
+| Título (obrigatório) | `XPTitle`; se faltar, o trecho de `ImageDescription` antes de ` — ` |
+| Artista | `Artist`; se faltar, `XPAuthor` |
+| Ano | Resumo `Título — Artista, ano` em `XPSubject` (ou, se faltar, em `ImageDescription`): o ano é o que vem depois de `, ` |
+| Estilo, museu, descrição | `XPComment`, no formato `Estilo | Museu | Descrição`, separados por ` | ` |
+| Fonte (opcional) | No fim do `XPComment`: `[fonte: texto]` |
+
+Sem título, a imagem aparece sem legenda (com o alerta de metadados, se estiver ligado). Estilo, museu e descrição podem ficar vazios, mas as barras ` | ` mantêm a posição de cada um. Os campos também podem ser editados na própria TV: menu (OK), Editar metadados.
 
 ## Permissões do widget
 

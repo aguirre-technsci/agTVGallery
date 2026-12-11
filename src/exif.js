@@ -76,6 +76,7 @@
   // Monta o bloco APP1/EXIF novo. Em vez de reescrever o TIFF, mantém o original intacto (sub-IFDs, miniatura e demais etiquetas
   // continuam nos mesmos endereços) e acrescenta no fim um IFD0 novo: as etiquetas que não são nossas são copiadas, as nossas são recriadas.
   var NOSSAS = [0x010E, 0x013B, 0x9C9B, 0x9C9C, 0x9C9D, 0x9C9F];
+  var PONTEIROS = [0x8769, 0x8825, 0xA005, 0x0111, 0x0201];   // ExifIFD, GPS, interoperabilidade, faixas e miniatura: o valor é um endereço
   function enc8(s) {
     var o = [];
     for (var i = 0; i < s.length; i++) {
@@ -139,12 +140,20 @@
       if (o + 2 > tfim) throw erroE('TIFF_RUIM', 'Bloco EXIF com formato desconhecido.');
       var n = u16(b, o, le); antigo = [];
       if (o + 2 + n * 12 + 4 > tfim) throw erroE('TIFF_RUIM', 'Bloco EXIF cortado.');
+      var offIfd = o - t, cortavel = true;                   // endereço do IFD0 atual, relativo ao início do TIFF
       for (var q = 0; q < n; q++) {
         var e = o + 2 + q * 12, tag = u16(b, e, le);
-        if (NOSSAS.indexOf(tag) < 0) antigo.push(Array.prototype.slice.call(b, e, e + 12));
+        if (NOSSAS.indexOf(tag) < 0) {
+          antigo.push(Array.prototype.slice.call(b, e, e + 12));
+          var tamE = (TAM[u16(b, e + 2, le)] || 1) * u32(b, e + 4, le);   // valor curto (até 4 bytes) fica dentro da própria entrada: só conta como endereço se a etiqueta for um ponteiro
+          if (tag === 0x014A || ((tamE > 4 || PONTEIROS.indexOf(tag) >= 0) && u32(b, e + 8, le) >= offIfd)) cortavel = false;   // algo de fora aponta para depois do IFD0 (sub-IFD, miniatura, dados): não dá para podar
+        }
       }
       proximoIfd = u32(b, o + 2 + n * 12, le);
-      for (var z = t; z < tfim; z++) base.push(b[z]);        // o TIFF antigo, inteiro, nos mesmos endereços
+      if (proximoIfd >= offIfd) cortavel = false;
+      // Cada edição nossa acrescenta um IFD0 novo no fim. Se o IFD0 atual é esse último bloco (nada de fora aponta para ele ou para depois dele),
+      // ele e os textos antigos das nossas etiquetas são descartados: sem isso o bloco crescia a cada edição até estourar os 64 KB.
+      for (var z = t; z < (cortavel ? o : tfim); z++) base.push(b[z]);   // o TIFF antigo nos mesmos endereços
     } else {
       base = [0x49, 0x49, 42, 0, 8, 0, 0, 0];                // TIFF novo, só com o cabeçalho; o IFD0 vai logo depois
       antigo = [];

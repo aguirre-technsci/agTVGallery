@@ -80,7 +80,8 @@
     var c = e && (e.codigo || e.message);
     if (c === 'SEM_TITULO') return 'Preencha o título: sem ele a imagem fica sem legenda.';
     if (c === 'NAO_JPEG') return 'Só dá para editar JPEG.';
-    if (c === 'LONGO' || c === 'TIFF_RUIM' || c === 'GRANDE') return 'Os metadados atuais desta imagem não permitem edição aqui. O arquivo não foi alterado.';
+    if (c === 'GRANDE') return 'Os metadados ficaram grandes demais para o bloco EXIF (limite de 64 KB). Encurte a descrição. O arquivo não foi alterado.';
+    if (c === 'LONGO' || c === 'TIFF_RUIM') return 'Os metadados atuais desta imagem não permitem edição aqui. O arquivo não foi alterado.';
     if (c === 'COPIA_INCOMPLETA' || c === 'CONFERE' || c === 'TAMANHO') return 'A gravação não passou na conferência. O arquivo original ficou como estava.';
     if (c === 'SEM_API' || c === 'SEM_ARQUIVO' || c === 'SEM_PASTA') return 'Não consegui abrir o arquivo para gravar. O arquivo não foi alterado.';
     return 'Não consegui gravar (o pendrive ou a pasta pode estar protegido contra gravação). O arquivo não foi alterado.';

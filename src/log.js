@@ -6,7 +6,7 @@
 // Nada aqui pode derrubar o app: tudo é protegido por try/catch.
 (function () {
   window.Descanso = window.Descanso || {};
-  var VERSAO = '1.0', ARQ = 'descanso.log', ARQ_ONTEM = 'descanso.ontem.log';
+  var VERSAO = '1.0.2', ARQ = 'descanso.log', ARQ_ONTEM = 'descanso.ontem.log';
   var MAX = 600, LIM = 300, MAX_ARQ = 1048576, PAG = 600, MAX_PAG = 10, SEMENTE = 200;
   var NIV = { erros: 'E', avisos: 'EA', completo: 'EAI' };   // letras de gravidade que cada nível deixa passar (C = cabeçalho, passa sempre)
   var cfg = { logModo: 'desligado', logNivel: 'avisos' };

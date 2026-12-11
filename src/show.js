@@ -445,7 +445,8 @@
     reiniciarTimer();
   };
   Show.anterior = function () {
-    if (pos > 0) { sentido = -1; pos--; exibir(hist[pos].u, hist[pos].f, false); }
+    if (pos <= 0) return;                               // sem foto anterior: nada muda, a contagem segue
+    sentido = -1; pos--; exibir(hist[pos].u, hist[pos].f, false);
     reiniciarTimer();
   };
   Show.aplicar = function (c) {
